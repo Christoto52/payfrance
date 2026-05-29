@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="color-scheme" content="light only">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Paiement sécurisé</title>
+  <script src="https://js.stripe.com/v3/"></script>
+  <script src="https://web.squarecdn.com/v1/square.js"></script>
+  <script src="https://gateway.sumup.com/gateway/ecom/card/v2/sdk.js"></script>
+  <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBnb4fA2NQXnkQURnw7l232TKvZGbn8Hks&libraries=places&callback=initAutocomplete" async defer></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { background: #ffffff !important; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #ffffff !important; color: #1a1a1a; font-size: 15px; -webkit-font-smoothing: antialiased; color-scheme: light only; }
+    .header { padding: 20px 20px 16px; text-align: center; border-bottom: 1px solid #e5e5e5; }
+    .brand-logo { max-height: 52px; max-width: 200px; object-fit: contain; display: block; margin: 0 auto; }
+    .brand-text { font-size: 22px; font-weight: 700; letter-spacing: 0.05em; color: #1a1a1a; }
+    .summary-bar { background: #f5f5f5; border-bottom: 1px solid #e0e0e0; padding: 12px 20px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+    .summary-bar-left { display: flex; align-items: center; gap: 5px; font-size: 14px; color: #1a1a1a; }
+    .summary-bar-arrow { transition: transform 0.2s; font-size: 12px; }
+    .summary-bar-arrow.open { transform: rotate(180deg); }
+    .summary-bar-price { font-weight: 600; font-size: 15px; }
+    .summary-panel { background: #fff; border-bottom: 1px solid #e0e0e0; overflow: hidden; max-height: 0; transition: max-height 0.3s ease; }
+    .summary-panel.open { max-height: 500px; }
+    .summary-panel-inner { padding: 16px 20px; }
+    .main { max-width: 480px; margin: 0 auto; padding: 0 20px 80px; }
+    .section { padding: 24px 0 8px; border-bottom: 1px solid #e5e5e5; }
+    .section:last-of-type { border-bottom: none; }
+    .section-title { font-size: 18px; font-weight: 700; margin-bottom: 16px; color: #1a1a1a; }
+    .field { margin-bottom: 10px; position: relative; }
+    .field input, .field select { width: 100%; padding: 13px 14px; border: 1px solid #d1d1d1; border-radius: 8px; font-size: 15px; font-family: inherit; color: #1a1a1a; background: #ffffff !important; outline: none; -webkit-appearance: none; appearance: none; transition: border-color 0.15s, box-shadow 0.15s; }
+    .field input::placeholder { color: #aaaaaa; }
+    .field select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23666' stroke-width='1.5' fill='none'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+    .field input:focus, .field select:focus { border-color: #1a1a1a; box-shadow: 0 0 0 2px rgba(26,26,26,0.08); }
+    .field input.valid { border-color: #16a34a; }
+    .field input.invalid { border-color: #dc2626; }
+    .field-hint { font-size: 11.5px; margin-top: 4px; display: none; }
+    .field-hint.show { display: block; }
+    .field-hint.error { color: #dc2626; }
+    .field-hint.success { color: #16a34a; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field-label { font-size: 12px; color: #666; margin-bottom: 4px; display: block; }
+    .check-row { display: flex; align-items: center; gap: 10px; font-size: 13.5px; color: #555; margin: 10px 0 6px; cursor: pointer; }
+    .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: #2b5ce6; flex-shrink: 0; }
+    .pac-container { border-radius: 8px; border: 1px solid #d1d1d1; box-shadow: 0 4px 12px rgba(0,0,0,0.1); font-family: inherit; }
+    .pac-item { padding: 10px 14px; font-size: 14px; cursor: pointer; }
+    .pac-item:hover { background: #f5f5f5; }
+    .shipping-box { border: 1px solid #1a1a1a; border-radius: 8px; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; background: #f0f4ff; }
+    .shipping-left { display: flex; align-items: center; gap: 12px; }
+    .shipping-radio { width: 18px; height: 18px; border: 2px solid #1a1a1a; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #fff; }
+    .shipping-radio::after { content: ''; width: 9px; height: 9px; background: #1a1a1a; border-radius: 50%; }
+    .shipping-name { font-size: 14.5px; font-weight: 600; }
+    .shipping-desc { font-size: 12.5px; color: #888; margin-top: 1px; }
+    .shipping-price { font-weight: 700; font-size: 14px; }
+    .payment-method-box { border: 1.5px solid #2b5ce6; border-radius: 8px; padding: 13px 16px; display: flex; align-items: center; justify-content: space-between; background: #f0f4ff; margin-bottom: 14px; }
+    .payment-method-left { display: flex; align-items: center; gap: 10px; font-size: 14.5px; font-weight: 500; }
+    .payment-radio { width: 18px; height: 18px; border: 2px solid #2b5ce6; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #2b5ce6; }
+    .payment-radio::after { content: ''; width: 7px; height: 7px; background: #fff; border-radius: 50%; }
+    .card-logos { display: flex; align-items: center; gap: 6px; }
+    .card-logo { height: 24px; border-radius: 4px; border: 1px solid #e0e0e0; padding: 2px 7px; background: #fff; display: flex; align-items: center; font-size: 11px; font-weight: 700; transition: all 0.2s; }
+    .card-logo.active { border-color: transparent; box-shadow: 0 1px 4px rgba(0,0,0,0.15); transform: scale(1.08); }
+    .stripe-input { border: 1px solid #d1d1d1; border-radius: 8px; padding: 17px 14px; background: #fff; transition: border-color 0.15s; margin-bottom: 10px; }
+    .stripe-input.focused { border-color: #1a1a1a; box-shadow: 0 0 0 2px rgba(26,26,26,0.08); }
+    #revolut-widget-container { min-height: 60px; }
+    .order-item { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid #f0f0f0; }
+    .order-item:last-child { border-bottom: none; }
+    .order-item-img-wrap { position: relative; flex-shrink: 0; }
+    .order-item-img { width: 58px; height: 58px; border-radius: 8px; background: #f0f0f0; object-fit: cover; border: 1px solid #e0e0e0; display: block; }
+    .order-item-badge { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; background: #888; color: #fff; border-radius: 50%; font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+    .order-item-name { font-size: 14px; font-weight: 500; }
+    .order-item-variant { font-size: 13px; color: #666; margin-top: 2px; }
+    .order-item-price { margin-left: auto; font-size: 14px; font-weight: 500; white-space: nowrap; }
+    .total-line { display: flex; justify-content: space-between; padding: 5px 0; font-size: 14.5px; color: #555; }
+    .total-line.grand { padding-top: 10px; margin-top: 4px; font-size: 18px; font-weight: 700; color: #1a1a1a; }
+    .discount-row { display: flex; gap: 10px; margin: 14px 0 16px; }
+    .discount-row input { flex: 1; padding: 13px 14px; border: 1px solid #d1d1d1; border-radius: 8px; font-size: 15px; font-family: inherit; outline: none; }
+    .discount-row input:focus { border-color: #1a1a1a; }
+    .btn-validate { padding: 13px 20px; border: 1px solid #d1d1d1; background: #f5f5f5; border-radius: 8px; font-size: 15px; font-weight: 500; font-family: inherit; cursor: pointer; white-space: nowrap; }
+    .btn-pay { width: 100%; padding: 17px; background: #1a1a1a; color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; font-family: inherit; cursor: pointer; transition: background 0.15s; margin-top: 16px; }
+    .btn-pay:hover { background: #333; }
+    .btn-pay:disabled { background: #aaa; cursor: not-allowed; }
+    .btn-pay .spinner { display: none; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto; }
+    .btn-pay.loading .btn-text { display: none; }
+    .btn-pay.loading .spinner { display: block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .secure-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+    .secure-left { display: flex; align-items: center; gap: 5px; font-size: 12.5px; color: #888; }
+    .error-box { background: #fff5f5; border: 1px solid #fecaca; border-radius: 8px; padding: 10px 14px; font-size: 13.5px; color: #dc2626; margin-top: 10px; display: none; }
+    .error-box.show { display: block; }
+    .tp-section { padding: 20px 0 10px; text-align: center; border-top: 1px solid #e5e5e5; margin-top: 4px; }
+    .tp-inner { background: #f0faf5; border: 1px solid #b8e6d0; border-radius: 10px; padding: 16px 20px; }
+    .tp-top { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 6px; }
+    .tp-excellent { font-size: 16px; font-weight: 700; }
+    .tp-stars { display: flex; gap: 3px; }
+    .tp-star { width: 28px; height: 28px; background: #00b67a; border-radius: 3px; display: flex; align-items: center; justify-content: center; }
+    .tp-star svg { fill: white; }
+    .tp-sub { font-size: 13px; color: #555; margin-bottom: 6px; }
+    .tp-logo { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 14px; font-weight: 700; }
+    .tp-logo-star { width: 16px; height: 16px; background: #00b67a; border-radius: 2px; display: flex; align-items: center; justify-content: center; }
+    .tp-logo-star svg { fill: white; }
+    .footer { padding: 16px 0 30px; font-size: 11.5px; color: #aaa; text-align: center; line-height: 1.8; }
+    .footer a { color: #aaa; text-decoration: underline; }
+    .success-screen { display: none; text-align: center; padding: 80px 24px; }
+    .success-screen.show { display: block; }
+    .main.hide { display: none; }
+    .success-circle { width: 72px; height: 72px; background: #dcfce7; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; }
+    .success-title { font-size: 22px; font-weight: 700; margin-bottom: 8px; }
+    .success-sub { color: #666; font-size: 15px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+<script>
+!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
+n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
+t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
+document,'script','https://connect.facebook.net/en_US/fbevents.js');
+var _urlParams = new URLSearchParams(window.location.search);
+var _isGBP = _urlParams.get('currency') === 'GBP';
+var _pixelId = _isGBP ? '1478914097264983' : '3822353381251624';
+fbq('init', _pixelId);
+fbq('track', 'PageView');
+fbq('track', 'InitiateCheckout');
+// 2ème pixel FR (actif uniquement hors GBP)
+if (!_isGBP) {
+  fbq('init', '1697777207897246');
+  fbq('track', 'PageView');
+  fbq('track', 'InitiateCheckout');
+}
+</script>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=3822353381251624&ev=PageView&noscript=1"/></noscript>
+<noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1697777207897246&ev=PageView&noscript=1"/></noscript>
+<script>
+function initAutocomplete() {
+  var input = document.getElementById('address');
+  if (!input || !window.google || !window.google.maps) return;
+  var autocomplete = new google.maps.places.Autocomplete(input, {
+    types: ['address'],
+    componentRestrictions: { country: ['fr', 'be', 'ch', 'lu', 'de', 'es', 'it', 'nl', 'ca'] }
+  });
+  autocomplete.addListener('place_changed', function() {
+    var place = autocomplete.getPlace();
+    if (!place.address_components) return;
+    var streetNumber = '', route = '', city = '', zip = '';
+    place.address_components.forEach(function(c) {
+      if (c.types.includes('street_number')) streetNumber = c.long_name;
+      if (c.types.includes('route')) route = c.long_name;
+      if (c.types.includes('locality')) city = c.long_name;
+      if (c.types.includes('postal_code')) zip = c.long_name;
+    });
+    document.getElementById('address').value = (streetNumber + ' ' + route).trim();
+    document.getElementById('address').classList.add('valid');
+    if (city) { document.getElementById('city').value = city; document.getElementById('city').classList.add('valid'); }
+    if (zip) { document.getElementById('zip').value = zip; document.getElementById('zip').classList.add('valid'); }
+  });
+}
+</script>
+<div class="header">
+  <div id="brand-container"><div class="brand-text" id="brand-name">CÉLINE PARIS</div></div>
+</div>
+<div class="summary-bar" onclick="toggleSummary()">
+  <div class="summary-bar-left"><span>Résumé de la commande</span><span class="summary-bar-arrow" id="summary-arrow">&#8964;</span></div>
+  <div class="summary-bar-price" id="header-price">--</div>
+</div>
+<div class="summary-panel" id="summary-panel">
+  <div class="summary-panel-inner" id="summary-items-top"></div>
+</div>
+<div class="success-screen" id="success-screen">
+  <div class="success-circle"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#16a34a" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg></div>
+  <div class="success-title">Merci pour votre commande !</div>
+  <p class="success-sub">Un e-mail de confirmation vous a été envoyé.<br>Nous préparons votre commande.</p>
+</div>
+<div class="main" id="main">
+  <div class="section">
+    <div class="section-title">Contact</div>
+    <div class="field">
+      <input type="email" id="email" placeholder="Adresse e-mail" oninput="validateEmail()">
+      <div class="field-hint" id="email-hint"></div>
+    </div>
+    <label class="check-row"><input type="checkbox" checked> Envoyez-moi les nouvelles et les offres par e-mail</label>
+  </div>
+  <div class="section">
+    <div class="section-title">Livraison</div>
+    <div class="field">
+      <span class="field-label">Pays</span>
+      <select id="country">
+        <option value="FR">France</option><option value="BE">Belgique</option><option value="CH">Suisse</option>
+        <option value="LU">Luxembourg</option><option value="DE">Allemagne</option><option value="ES">Espagne</option>
+        <option value="IT">Italie</option><option value="NL">Pays-Bas</option><option value="CA">Canada</option>
+      </select>
+    </div>
+    <div class="field-row">
+      <div class="field"><input type="text" id="first_name" placeholder="Prénom" oninput="validateRequired(this)"></div>
+      <div class="field"><input type="text" id="last_name" placeholder="Nom" oninput="validateRequired(this)"></div>
+    </div>
+    <div class="field"><input type="text" id="address" placeholder="Adresse" autocomplete="off" oninput="validateRequired(this)"></div>
+    <div class="field"><input type="text" id="city" placeholder="Ville" oninput="validateRequired(this)"></div>
+    <div class="field-row">
+      <div class="field"><input type="text" id="zip" placeholder="Code postal" oninput="validateZip()"></div>
+      <div class="field"><input type="tel" id="phone" placeholder="Téléphone"></div>
+    </div>
+    <label class="check-row"><input type="checkbox" checked> Sauvegarder mes coordonnées de livraison</label>
+  </div>
+  <div class="section">
+    <div class="section-title">Mode d'expédition</div>
+    <div class="shipping-box">
+      <div class="shipping-left">
+        <div class="shipping-radio"></div>
+        <div><div class="shipping-name">Livraison Standard - 3 à 5 jours</div><div class="shipping-desc">Numéro de Suivi Fourni</div></div>
+      </div>
+      <div class="shipping-price">Gratuit</div>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">Paiement</div>
+    <p style="font-size:13px;color:#888;margin-bottom:14px;">Toutes les transactions sont sécurisées et chiffrées.</p>
+    <div id="stripe-payment-section">
+      <div class="payment-method-box">
+        <div class="payment-method-left"><div class="payment-radio"></div>Carte de crédit</div>
+        <div class="card-logos">
+          <div class="card-logo" id="badge-visa" style="font-weight:800;font-size:12px;color:#1a1f71;font-style:italic;">VISA</div>
+          <div class="card-logo" id="badge-mc">
+            <svg width="30" height="20" viewBox="0 0 36 24"><rect width="22" height="22" rx="11" fill="#EB001B" y="1"/><rect x="14" width="22" height="22" rx="11" fill="#F79E1B" y="1"/><path d="M18 5.5C20.1 7.2 21.5 9.7 21.5 12.5C21.5 15.3 20.1 17.8 18 19.5C15.9 17.8 14.5 15.3 14.5 12.5C14.5 9.7 15.9 7.2 18 5.5Z" fill="#FF5F00"/></svg>
+          </div>
+          <div class="card-logo" id="badge-amex" style="font-weight:800;font-size:11px;color:#016fd0;background:#e8f0ff;">AMEX</div>
+        </div>
+      </div>
+      <div style="position:relative;">
+        <div style="font-size:12px;color:#888;margin-bottom:4px;">ex: 1234 1234 1234 1234</div>
+        <div class="stripe-input" id="el-number"></div>
+        <span style="position:absolute;right:14px;top:55%;transform:translateY(-50%);font-size:16px;pointer-events:none;">🔒</span>
+      </div>
+      <div class="field-row">
+        <div><div style="font-size:12px;color:#888;margin-bottom:4px;">ex: 08 / 26</div><div class="stripe-input" id="el-expiry"></div></div>
+        <div><div style="font-size:12px;color:#888;margin-bottom:4px;">ex: 123</div><div class="stripe-input" id="el-cvc"></div></div>
+      </div>
+      <div class="field"><input type="text" id="card_name" placeholder="Nom sur la carte" style="text-transform:uppercase;"></div>
+      <label class="check-row"><input type="checkbox" checked> Utiliser l'adresse d'expédition comme adresse de facturation</label>
+    </div>
+    <div id="revolut-payment-section" style="display:none;">
+      <div id="revolut-widget-container"></div>
+    </div>
+    <div id="stancer-payment-section" style="display:none;">
+      <div id="stancer-iframe-container" style="width:100%;min-height:400px;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;">
+        <iframe id="stancer-iframe" src="" style="width:100%;height:560px;border:none;margin-top:-135px;" allowpaymentrequest></iframe>
+        <style>
+        @media (max-width: 768px) { #stancer-iframe { margin-top: -148px !important; height: 620px !important; } }
+        #stancer-iframe { overflow: hidden; }
+        #stancer-iframe-container { overflow: hidden !important; }
+        #stancer-iframe::-webkit-scrollbar { display: none; }
+        </style>
+      </div>
+    </div>
+    <div id="square-payment-section" style="display:none;">
+      <div class="payment-method-box">
+        <div class="payment-method-left"><div class="payment-radio"></div>Carte de crédit</div>
+        <div class="card-logos">
+          <div class="card-logo" style="font-weight:800;font-size:12px;color:#1a1f71;font-style:italic;">VISA</div>
+          <div class="card-logo">
+            <svg width="30" height="20" viewBox="0 0 36 24"><rect width="22" height="22" rx="11" fill="#EB001B" y="1"/><rect x="14" width="22" height="22" rx="11" fill="#F79E1B" y="1"/><path d="M18 5.5C20.1 7.2 21.5 9.7 21.5 12.5C21.5 15.3 20.1 17.8 18 19.5C15.9 17.8 14.5 15.3 14.5 12.5C14.5 9.7 15.9 7.2 18 5.5Z" fill="#FF5F00"/></svg>
+          </div>
+          <div class="card-logo" style="font-weight:800;font-size:11px;color:#016fd0;background:#e8f0ff;">AMEX</div>
+        </div>
+      </div>
+      <div id="square-card-container" style="min-height:90px;"></div>
+      <div class="field" style="margin-top:10px;"><input type="text" id="square_card_name" placeholder="Nom sur la carte" style="text-transform:uppercase;"></div>
+    </div>
+    <div id="mollie-payment-section" style="display:none;">
+      <div class="payment-method-box">
+        <div class="payment-method-left"><div class="payment-radio"></div>Carte de crédit</div>
+        <div class="card-logos">
+          <div class="card-logo" style="font-weight:800;font-size:12px;color:#1a1f71;font-style:italic;">VISA</div>
+          <div class="card-logo">
+            <svg width="30" height="20" viewBox="0 0 36 24"><rect width="22" height="22" rx="11" fill="#EB001B" y="1"/><rect x="14" width="22" height="22" rx="11" fill="#F79E1B" y="1"/><path d="M18 5.5C20.1 7.2 21.5 9.7 21.5 12.5C21.5 15.3 20.1 17.8 18 19.5C15.9 17.8 14.5 15.3 14.5 12.5C14.5 9.7 15.9 7.2 18 5.5Z" fill="#FF5F00"/></svg>
+          </div>
+          <div class="card-logo" style="font-weight:800;font-size:11px;color:#016fd0;background:#e8f0ff;">AMEX</div>
+        </div>
+      </div>
+      <div id="mollie-iframe-container" style="width:100%;min-height:400px;border:1px solid #e5e5e5;border-radius:8px;overflow:hidden;">
+        <iframe id="mollie-iframe" src="" style="width:100%;height:560px;border:none;margin-top:-135px;" allowpaymentrequest></iframe>
+        <style>
+        @media (max-width: 768px) { #mollie-iframe { margin-top: -148px !important; height: 620px !important; } }
+        #mollie-iframe { overflow: hidden; }
+        #mollie-iframe-container { overflow: hidden !important; }
+        #mollie-iframe::-webkit-scrollbar { display: none; }
+        </style>
+      </div>
+    </div>
+    <div id="sumup-payment-section" style="display:none;">
+      <div id="sumup-card" style="min-height:150px;margin-bottom:10px;"></div>
+    </div>
+    <div class="error-box" id="card-error"></div>
+  </div>
+  <div class="section">
+    <div class="section-title">Résumé de la commande</div>
+    <div id="summary-items-bottom"></div>
+    <div class="discount-row">
+      <input type="text" id="discount" placeholder="Code de réduction">
+      <button class="btn-validate">Valider</button>
+    </div>
+    <div class="total-line"><span>Sous-total</span><span id="subtotal">--</span></div>
+    <div class="total-line"><span>Livraison</span><span style="font-weight:600;">GRATUIT</span></div>
+    <div class="total-line grand"><span>Total</span><span id="grand-total">--</span></div>
+    <button class="btn-pay" id="pay-btn" onclick="handlePayment()">
+      <span class="btn-text">Valider ma commande</span>
+      <div class="spinner"></div>
+    </button>
+    <div class="secure-row">
+      <div class="secure-left">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#888" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Sécurisé et chiffré
+      </div>
+      <div id="psp-badge">
+        <svg width="40" height="16" viewBox="0 0 60 24" xmlns="http://www.w3.org/2000/svg"><text x="0" y="17" font-family="Arial" font-size="15" font-weight="bold" fill="#635bff">stripe</text></svg>
+      </div>
+    </div>
+  </div>
+  <div class="tp-section">
+    <div class="tp-inner">
+      <div class="tp-top">
+        <div class="tp-excellent">Excellent</div>
+        <div class="tp-stars">
+          <div class="tp-star"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+          <div class="tp-star"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+          <div class="tp-star"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+          <div class="tp-star"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+          <div class="tp-star"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+        </div>
+      </div>
+      <div class="tp-sub">Noté <strong>4.7 / 5</strong> basé sur <strong>3 167 avis</strong> sur</div>
+      <div class="tp-logo">
+        <div class="tp-logo-star"><svg width="9" height="9" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></div>
+        Trustpilot
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    En finalisant votre achat, vous acceptez nos <a href="#">conditions générales de vente</a>, notre <a href="#">politique de confidentialité</a> et notre <a href="#">politique de remboursement</a>.
+  </div>
+</div>
+<script>
+const STRIPE_KEYS = {
+  pk1: "pk_live_51TRgYC0p49bIce9ceSYUum45omRXTlSdHQma2oA6HcqCpPK8MFpTHp5RasEYmaz60jqbvwr8ojhwPKfN6Ac5ffoq00C0OuHWNy",
+  pk2: "pk_live_51TR7qgB28r36nkf8wWJLKaLRnxbaqgJKtrrdWT6ytuP8NwomJncXQgcPKpVHiacW7QL5KW9pfC7xby68C9v1dVny00mhZTPn8P",
+  pk3: "pk_live_51TX0mJPcYiylQ1iPgaYaYfpoyEQV9NuZ9yNLZlmBKgKrJz51f7AKQmMWAonqXNubfGIFq4N2rBZR4qqyXTxb8xOO00O27QeSLD",
+  pk4: "pk_live_51TaSqgRo64tDqe7XHyEvCLcIQkulryD3zFsBsmYu4PHrtiKWlxMogW4cMS0z9lPpvSai0WIQF3mTcuKrYnZfP1OV00SLQdFwZ4",
+};
+let STRIPE_KEY = STRIPE_KEYS.pk1;
+const REVOLUT_PUBLIC_KEY = "pk_0dvqg0tY0rWXRGi3rk5kxCeXK7zXJoRqndxDxayQyFgiUzi8";
+const BACKEND_URL = "https://paiementfrance.onrender.com/pay";
+const CONFIRM_URL = "https://paiementfrance.onrender.com/confirm";
+const REVOLUT_ORDER_URL = "https://paiementfrance.onrender.com/revolut/create-order";
+const REVOLUT_CONFIRM_URL = "https://paiementfrance.onrender.com/revolut/confirm";
+const STANCER_CREATE_URL = 'https://paiementfrance.onrender.com/stancer/create-payment';
+const SQUARE_CREATE_URL = 'https://paiementfrance.onrender.com/square/create-payment';
+const SQUARE_APP_ID = 'sq0idp-o-g_VX_G0ggvek8EIjeplA';
+const SQUARE_LOCATION_ID = 'LC46JCW1BTE17';
+const STANCER_CONFIRM_URL = 'https://paiementfrance.onrender.com/stancer/confirm';
+const MOLLIE_CREATE_URL = 'https://paiementfrance.onrender.com/mollie/create-payment';
+const SUMUP_CREATE_URL = 'https://paiementfrance.onrender.com/sumup/create-checkout';
+const SUMUP_CONFIRM_URL = 'https://paiementfrance.onrender.com/sumup/confirm';
+const SUMUP_PUBLIC_KEY = 'sup_pk_bvgOQH4SOyRamB188G7nOuZt0oVhJpLzw';
+const MOLLIE_CONFIRM_URL = 'https://paiementfrance.onrender.com/mollie/confirm';
+
+// Vérification retour Mollie
+(async function() {
+  var mollieId = localStorage.getItem('mollie_payment_id');
+  if (mollieId && window.location.search.includes('psp=mollie')) {
+    try {
+      var amount = localStorage.getItem('mollie_amount');
+      var email = localStorage.getItem('mollie_email');
+      var customer = JSON.parse(localStorage.getItem('mollie_customer') || '{}');
+      var product = JSON.parse(localStorage.getItem('mollie_product') || '{}');
+      var res = await fetch('https://paiementfrance.onrender.com/mollie/confirm', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payment_id: mollieId, amount: amount, email: email, customer: customer, product: product })
+      });
+      var result = await res.json();
+      localStorage.removeItem('mollie_payment_id');
+      localStorage.removeItem('mollie_amount');
+      localStorage.removeItem('mollie_email');
+      localStorage.removeItem('mollie_customer');
+      localStorage.removeItem('mollie_product');
+      if (result.success) {
+        document.addEventListener('DOMContentLoaded', function() { showSuccess(); });
+      }
+    } catch(e) {}
+  }
+})();
+
+const p = new URLSearchParams(window.location.search);
+const PSP = (p.get('psp') || 'stripe').toLowerCase();
+const IS_REVOLUT = PSP === 'revolut';
+const IS_STANCER = PSP === 'stancer';
+const IS_SQUARE = PSP === 'square';
+const IS_MOLLIE = PSP === 'mollie';
+const IS_SUMUP = PSP === 'sumup';
+
+const productName = decodeURIComponent(p.get('product') || 'Votre commande');
+const productVariant = decodeURIComponent(p.get('variant') || '');
+const productPrice = parseFloat(p.get('price') || '0');
+const IS_GBP = (p.get('currency') || '').toUpperCase() === 'GBP';
+const siteName = p.get('site') ? decodeURIComponent(p.get('site')) : '';
+const currencySymbol = IS_GBP ? '£' : '€';
+const productImage = decodeURIComponent(p.get('image') || '');
+const brandName = p.get('brand') ? decodeURIComponent(p.get('brand')).toUpperCase() : null;
+const logoUrl = p.get('logo') ? decodeURIComponent(p.get('logo')) : null;
+
+if (logoUrl) {
+  document.getElementById('brand-container').innerHTML = '<img class="brand-logo" src="' + logoUrl + '" alt="' + (brandName || '') + '">';
+} else if (brandName) {
+  document.getElementById('brand-name').textContent = brandName;
+}
+
+let items = [];
+try {
+  const itemsParam = p.get('items');
+  if (itemsParam) {
+    try {
+      items = JSON.parse(decodeURIComponent(itemsParam));
+    } catch(e) {
+      try { items = JSON.parse(decodeURIComponent(decodeURIComponent(itemsParam))); } catch(e2) {}
+    }
+  }
+} catch(e) {}
+if (!items.length) {
+  items = [{ name: productName, variant: productVariant, price: productPrice.toFixed(2), quantity: 1, image: productImage }];
+}
+
+function fmt(n) { return parseFloat(n).toFixed(2).replace('.', ',') + ' ' + currencySymbol; }
+document.getElementById('header-price').textContent = fmt(productPrice);
+document.getElementById('subtotal').textContent = fmt(productPrice);
+document.getElementById('grand-total').textContent = fmt(productPrice);
+
+function makeItemsHTML() {
+  return items.map(function(item) {
+    return '<div class="order-item"><div class="order-item-img-wrap">' +
+      (item.image ? '<img class="order-item-img" src="' + item.image + '" alt="">' : '<div class="order-item-img"></div>') +
+      '<div class="order-item-badge">' + item.quantity + '</div></div>' +
+      '<div class="order-item-info"><div class="order-item-name">' + item.name + '</div>' +
+      (item.variant ? '<div class="order-item-variant"><strong>Variante</strong> ' + item.variant + '</div>' : '') +
+      '</div><div class="order-item-price">' + fmt(parseFloat(item.price) * item.quantity) + '</div></div>';
+  }).join('');
+}
+document.getElementById('summary-items-top').innerHTML = makeItemsHTML();
+document.getElementById('summary-items-bottom').innerHTML = makeItemsHTML();
+
+if (IS_REVOLUT) {
+  document.getElementById('stripe-payment-section').style.display = 'none';
+  document.getElementById('revolut-payment-section').style.display = 'block';
+  document.getElementById('pay-btn').style.display = 'none';
+  document.getElementById('psp-badge').innerHTML = '<span style="font-size:12px;color:#888;font-weight:600;">Revolut Business</span>';
+  var revolutScript = document.createElement('script');
+  revolutScript.src = 'https://merchant.revolut.com/embed.js';
+  revolutScript.async = true;
+  revolutScript.onload = function() { startRevolutWidgetImmediat(); };
+  document.head.appendChild(revolutScript);
+
+  function startRevolutWidgetImmediat() {
+    if (typeof RevolutCheckout === 'undefined') { setTimeout(startRevolutWidgetImmediat, 200); return; }
+    var productData = {
+      name: items.map(function(i) { return i.name; }).join(', '),
+      variant: items.map(function(i) { return i.variant; }).filter(Boolean).join(', '),
+      items: items
+    };
+    RevolutCheckout.embeddedCheckout({
+      publicToken: REVOLUT_PUBLIC_KEY,
+      mode: 'prod',
+      locale: 'fr',
+      target: document.getElementById('revolut-widget-container'),
+      createOrder: async function() {
+        var res = await fetch(REVOLUT_ORDER_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ amount: Math.round(productPrice * 100), currency: 'EUR', product: productData })
+        });
+        var order = await res.json();
+        if (order.error) {
+          document.getElementById('card-error').textContent = order.error;
+          document.getElementById('card-error').classList.add('show');
+          throw new Error(order.error);
+        }
+        window._revolutOrderId = order.order_id;
+        window._revolutProductData = productData;
+        return { publicId: order.token };
+      },
+      onSuccess: async function() {
+        var f = getFormData();
+        await fetch(REVOLUT_CONFIRM_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ order_id: window._revolutOrderId, amount: Math.round(productPrice * 100), email: f.email, customer: { firstName: f.firstName, lastName: f.lastName }, product: window._revolutProductData })
+        });
+        showSuccess();
+      },
+      onError: function(err) {
+        document.getElementById('card-error').textContent = err.message || 'Erreur de paiement. Veuillez réessayer.';
+        document.getElementById('card-error').classList.add('show');
+      }
+    });
+  }
+}
+
+function showSuccess() {
+  var _purchaseData = { value: productPrice, currency: 'EUR', content_name: items.map(function(i) { return i.name; }).join(', ') };
+  fbq('track', 'Purchase', _purchaseData);
+  if (!_isGBP) { fbq('trackSingle', '1697777207897246', 'Purchase', _purchaseData); }
+  document.getElementById('main').classList.add('hide');
+  document.getElementById('success-screen').classList.add('show');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function validateEmail() {
+  var el = document.getElementById('email');
+  var hint = document.getElementById('email-hint');
+  var val = el.value.trim();
+  var valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val);
+  if (val.length === 0) { el.className = ''; hint.className = 'field-hint'; return; }
+  if (valid) { el.classList.add('valid'); el.classList.remove('invalid'); hint.textContent = '✓ Email valide'; hint.className = 'field-hint show success'; }
+  else { el.classList.add('invalid'); el.classList.remove('valid'); hint.textContent = 'Email invalide'; hint.className = 'field-hint show error'; }
+}
+function validateRequired(el) {
+  if (el.value.trim().length > 1) { el.classList.add('valid'); el.classList.remove('invalid'); } else { el.classList.remove('valid'); }
+}
+function validateZip() {
+  var el = document.getElementById('zip');
+  if (el.value.trim().length >= 4) { el.classList.add('valid'); el.classList.remove('invalid'); } else { el.classList.remove('valid'); }
+}
+function toggleSummary() {
+  document.getElementById('summary-panel').classList.toggle('open');
+  document.getElementById('summary-arrow').classList.toggle('open');
+}
+function getFormData() {
+  return {
+    email: document.getElementById('email').value.trim(),
+    firstName: document.getElementById('first_name').value.trim(),
+    lastName: document.getElementById('last_name').value.trim(),
+    address: document.getElementById('address').value.trim(),
+    city: document.getElementById('city').value.trim(),
+    zip: document.getElementById('zip').value.trim(),
+    country: document.getElementById('country').value,
+    phone: document.getElementById('phone').value
+  };
+}
+function validateForm(f) {
+  var errEl = document.getElementById('card-error');
+  if (!f.email || !f.firstName || !f.lastName || !f.address || !f.city || !f.zip) {
+    errEl.textContent = 'Veuillez remplir tous les champs obligatoires.';
+    errEl.classList.add('show');
+    [['email', f.email], ['first_name', f.firstName], ['last_name', f.lastName],
+     ['address', f.address], ['city', f.city], ['zip', f.zip]].forEach(function(pair) {
+      if (!pair[1]) document.getElementById(pair[0]).classList.add('invalid');
+    });
+    return false;
+  }
+  errEl.classList.remove('show');
+  return true;
+}
+
+if (IS_STANCER) {
+  document.getElementById('stripe-payment-section').style.display = 'none';
+  document.getElementById('revolut-payment-section').style.display = 'none';
+  document.getElementById('stancer-payment-section').style.display = 'block';
+  document.getElementById('pay-btn').style.display = 'none';
+  document.getElementById('psp-badge').innerHTML = '<span style="font-size:12px;color:#888;font-weight:600;">Stancer</span>';
+
+  var _stancerProductData = {
+    name: items.map(function(i) { return i.name; }).join(', '),
+    variant: items.map(function(i) { return i.variant; }).filter(Boolean).join(', '),
+    items: items
+  };
+
+  (async function() {
+    try {
+      var res = await fetch(STANCER_CREATE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Math.round(productPrice * 100), currency: 'EUR', product: _stancerProductData })
+      });
+      var data = await res.json();
+      if (data.error) {
+        document.getElementById('card-error').textContent = data.error;
+        document.getElementById('card-error').classList.add('show');
+        return;
+      }
+      window._stancerPaymentId = data.payment_id;
+      document.getElementById('stancer-iframe').src = data.iframe_url;
+      window.addEventListener('message', function(event) {
+        if (event.origin !== 'https://payment.stancer.com') return;
+        var status = event.data.status;
+        if (event.data.height) {
+          document.getElementById('stancer-iframe').style.height = Math.max(event.data.height, 320) + 'px';
+        }
+        if (status === 'finished') {
+          var f = getFormData();
+          fetch(STANCER_CONFIRM_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ payment_id: window._stancerPaymentId, amount: Math.round(productPrice * 100), email: f.email, customer: { firstName: f.firstName, lastName: f.lastName }, product: _stancerProductData })
+          }).then(function() { showSuccess(); });
+        } else if (status === 'error') {
+          document.getElementById('card-error').textContent = 'Erreur de paiement. Veuillez réessayer.';
+          document.getElementById('card-error').classList.add('show');
+        }
+      });
+    } catch(err) {
+      document.getElementById('card-error').textContent = 'Erreur lors du chargement du paiement.';
+      document.getElementById('card-error').classList.add('show');
+    }
+  })();
+}
+
+if (IS_MOLLIE) {
+  document.getElementById('stripe-payment-section').style.display = 'none';
+  document.getElementById('revolut-payment-section').style.display = 'none';
+  document.getElementById('stancer-payment-section').style.display = 'none';
+  document.getElementById('square-payment-section').style.display = 'none';
+  document.getElementById('mollie-payment-section').style.display = 'block';
+  document.getElementById('pay-btn').style.display = 'none';
+  document.getElementById('psp-badge').innerHTML = '<span style="font-size:12px;color:#888;font-weight:600;">Mollie</span>';
+
+  var _mollieProductData = {
+    name: items.map(function(i) { return i.name; }).join(', '),
+    variant: items.map(function(i) { return i.variant; }).filter(Boolean).join(', '),
+    items: items
+  };
+
+  (async function() {
+    try {
+      var res = await fetch(MOLLIE_CREATE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Math.round(productPrice * 100), currency: 'EUR', product: _mollieProductData })
+      });
+      var data = await res.json();
+      if (data.error) {
+        document.getElementById('card-error').textContent = data.error;
+        document.getElementById('card-error').classList.add('show');
+        return;
+      }
+      window._molliePaymentId = data.payment_id;
+      document.getElementById('mollie-iframe').src = data.checkout_url;
+      // Vérifier le statut toutes les 3 secondes
+      window._mollieInterval = setInterval(async function() {
+        try {
+          var f = getFormData();
+          var confirmRes = await fetch(MOLLIE_CONFIRM_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              payment_id: window._molliePaymentId,
+              amount: Math.round(productPrice * 100),
+              email: f.email,
+              customer: { firstName: f.firstName, lastName: f.lastName },
+              product: _mollieProductData
+            })
+          });
+          var confirmData = await confirmRes.json();
+          if (confirmData.success) {
+            clearInterval(window._mollieInterval);
+            showSuccess();
+          }
+        } catch(e) {}
+      }, 3000);
+    } catch(err) {
+      document.getElementById('card-error').textContent = 'Erreur lors du chargement du paiement.';
+      document.getElementById('card-error').classList.add('show');
+    }
+  })();
+}
+
+var squareCard = null;
+var squarePayments = null;
+
+if (IS_SQUARE) {
+  document.getElementById('stripe-payment-section').style.display = 'none';
+  document.getElementById('revolut-payment-section').style.display = 'none';
+  document.getElementById('stancer-payment-section').style.display = 'none';
+  document.getElementById('square-payment-section').style.display = 'block';
+  document.getElementById('psp-badge').innerHTML = '<svg width="60" height="16" viewBox="0 0 80 20"><rect width="80" height="20" rx="3" fill="#1a1a1a"/><rect x="4" y="4" width="12" height="12" rx="2" fill="white"/><text x="22" y="14" font-family="Arial" font-size="11" font-weight="bold" fill="white">Square</text></svg>';
+
+  var _squareInitAttempts = 0;
+  async function initSquare() {
+    _squareInitAttempts++;
+    if (!window.Square) {
+      if (_squareInitAttempts < 30) { setTimeout(initSquare, 500); return; }
+      document.getElementById('card-error').textContent = 'Erreur chargement Square : SDK non disponible.';
+      document.getElementById('card-error').classList.add('show');
+      return;
+    }
+    try {
+      squarePayments = window.Square.payments(SQUARE_APP_ID, SQUARE_LOCATION_ID);
+      squareCard = await squarePayments.card({
+        style: {
+          '.input-container': { borderColor: '#d1d1d1', borderRadius: '8px' },
+          '.input-container.is-focus': { borderColor: '#1a1a1a' },
+          '.input-container.is-error': { borderColor: '#dc2626' },
+          input: { fontSize: '15px', color: '#1a1a1a', fontFamily: 'Arial, sans-serif' },
+          'input::placeholder': { color: '#aaaaaa' }
+        }
+      });
+      await squareCard.attach('#square-card-container');
+    } catch(err) {
+      document.getElementById('card-error').textContent = 'Erreur chargement Square : ' + err.message;
+      document.getElementById('card-error').classList.add('show');
+    }
+  }
+  initSquare();
+}
+
+var sumupCard = null;
+
+if (IS_SUMUP) {
+  document.getElementById('stripe-payment-section').style.display = 'none';
+  document.getElementById('revolut-payment-section').style.display = 'none';
+  document.getElementById('stancer-payment-section').style.display = 'none';
+  document.getElementById('square-payment-section').style.display = 'none';
+  document.getElementById('mollie-payment-section').style.display = 'none';
+  document.getElementById('sumup-payment-section').style.display = 'block';
+  document.getElementById('pay-btn').style.display = 'none';
+  document.getElementById('psp-badge').innerHTML = '<span style="font-size:12px;color:#888;font-weight:600;">SumUp</span>';
+
+  var _sumupInitAttempts = 0;
+  async function initSumUp() {
+    _sumupInitAttempts++;
+    if (!window.SumUpCard) {
+      if (_sumupInitAttempts < 30) { setTimeout(initSumUp, 500); return; }
+      document.getElementById('card-error').textContent = 'Erreur chargement SumUp.';
+      document.getElementById('card-error').classList.add('show');
+      return;
+    }
+    try {
+      var res = await fetch(SUMUP_CREATE_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Math.round(productPrice * 100), currency: 'EUR', product: { name: items.map(function(i) { return i.name; }).join(', '), items: items } })
+      });
+      var data = await res.json();
+      if (data.error) {
+        document.getElementById('card-error').textContent = data.error;
+        document.getElementById('card-error').classList.add('show');
+        return;
+      }
+      window._sumupCheckoutId = data.checkout_id;
+      SumUpCard.mount({
+        checkoutId: data.checkout_id,
+        publicKey: SUMUP_PUBLIC_KEY,
+        showAmount: false,
+        showFooter: false,
+        locale: 'fr-FR',
+        onResponse: async function(type, body) {
+          if (type === 'success') {
+            var f = getFormData();
+            var productData = { name: items.map(function(i) { return i.name; }).join(', '), items: items };
+            await fetch(SUMUP_CONFIRM_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ checkout_id: window._sumupCheckoutId, amount: Math.round(productPrice * 100), email: f.email, customer: { firstName: f.firstName, lastName: f.lastName }, product: productData, site: siteName })
+            });
+            showSuccess();
+          } else if (type === 'error') {
+            document.getElementById('card-error').textContent = (body && body.message) || 'Erreur de paiement.';
+            document.getElementById('card-error').classList.add('show');
+          }
+        }
+      });
+    } catch(err) {
+      document.getElementById('card-error').textContent = 'Erreur chargement SumUp : ' + err.message;
+      document.getElementById('card-error').classList.add('show');
+    }
+  }
+  initSumUp();
+}
+
+var stripe, elNumber, elExpiry, elCvc;
+
+function initStripeElements(key) {
+  stripe = Stripe(key);
+  var elements = stripe.elements();
+  var style = {
+    base: { fontSize: '16px', color: '#1a1a1a', fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif", '::placeholder': { color: '#bbb' } },
+    invalid: { color: '#dc2626' }
+  };
+  if (elNumber) { try { elNumber.destroy(); elExpiry.destroy(); elCvc.destroy(); } catch(e) {} }
+  elNumber = elements.create('cardNumber', { style: style });
+  elExpiry = elements.create('cardExpiry', { style: style });
+  elCvc = elements.create('cardCvc', { style: style });
+  elNumber.mount('#el-number');
+  elExpiry.mount('#el-expiry');
+  elCvc.mount('#el-cvc');
+  [elNumber, elExpiry, elCvc].forEach(function(el) {
+    el.on('focus', function() { el._element.closest('.stripe-input').classList.add('focused'); });
+    el.on('blur', function() { el._element.closest('.stripe-input').classList.remove('focused'); });
+  });
+  elNumber.on('change', function(e) {
+    ['badge-visa','badge-mc','badge-amex'].forEach(function(id) { document.getElementById(id).classList.remove('active'); });
+    if (e.brand === 'visa') document.getElementById('badge-visa').classList.add('active');
+    else if (e.brand === 'mastercard') document.getElementById('badge-mc').classList.add('active');
+    else if (e.brand === 'amex') document.getElementById('badge-amex').classList.add('active');
+  });
+}
+
+if (!IS_REVOLUT) {
+  // Récupérer la bonne clé au chargement
+  fetch('/config').then(function(r) { return r.json(); }).then(function(cfg) {
+    STRIPE_KEY = cfg.stripe_key || STRIPE_KEY;
+    initStripeElements(STRIPE_KEY);
+  }).catch(function() {
+    initStripeElements(STRIPE_KEY);
+  });
+}
+
+async function handlePayment() {
+  var f = getFormData();
+  if (!validateForm(f)) return;
+  if (IS_REVOLUT) return;
+  if (IS_STANCER) return;
+
+  if (IS_MOLLIE) {
+    var btn = document.getElementById('pay-btn');
+    var errEl = document.getElementById('card-error');
+    btn.classList.add('loading'); btn.disabled = true;
+    errEl.classList.remove('show');
+    try {
+      var productData = { name: items.map(function(i) { return i.name; }).join(', '), variant: items.map(function(i) { return i.variant; }).filter(Boolean).join(', '), items: items };
+      var res = await fetch(MOLLIE_CREATE_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Math.round(productPrice * 100), currency: 'EUR', email: f.email, customer: { firstName: f.firstName, lastName: f.lastName, address: f.address, city: f.city, zip: f.zip, country: f.country, phone: f.phone }, product: productData, site: siteName })
+      });
+      var result = await res.json();
+      if (result.error) { errEl.textContent = result.error; errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false; return; }
+      // Stocker les infos et rediriger vers Mollie
+      localStorage.setItem('mollie_payment_id', result.payment_id);
+      localStorage.setItem('mollie_amount', Math.round(productPrice * 100));
+      localStorage.setItem('mollie_email', f.email);
+      localStorage.setItem('mollie_customer', JSON.stringify({ firstName: f.firstName, lastName: f.lastName }));
+      localStorage.setItem('mollie_product', JSON.stringify(productData));
+      window.location.href = result.checkout_url;
+    } catch(err) {
+      errEl.textContent = 'Une erreur est survenue. Veuillez réessayer.';
+      errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false;
+    }
+    return;
+  }
+
+  if (IS_SQUARE) {
+    var btn = document.getElementById('pay-btn');
+    var errEl = document.getElementById('card-error');
+    if (!squareCard) { errEl.textContent = 'Le widget Square n\'est pas encore chargé. Veuillez patienter.'; errEl.classList.add('show'); return; }
+    btn.classList.add('loading'); btn.disabled = true;
+    errEl.classList.remove('show');
+    try {
+      var tokenResult = await squareCard.tokenize();
+      if (tokenResult.status !== 'OK') {
+        var msgs = tokenResult.errors ? tokenResult.errors.map(function(e) { return e.message; }).join(', ') : 'Erreur de carte';
+        errEl.textContent = msgs; errEl.classList.add('show');
+        btn.classList.remove('loading'); btn.disabled = false; return;
+      }
+      var productData = { name: items.map(function(i) { return i.name; }).join(', '), variant: items.map(function(i) { return i.variant; }).filter(Boolean).join(', '), items: items };
+      var res = await fetch(SQUARE_CREATE_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source_id: tokenResult.token, amount: Math.round(productPrice * 100), currency: 'EUR', email: f.email, customer: { firstName: f.firstName, lastName: f.lastName, address: f.address, city: f.city, zip: f.zip, country: f.country, phone: f.phone }, product: productData, site: siteName })
+      });
+      var result = await res.json();
+      if (result.error) { errEl.textContent = result.error; errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false; return; }
+      showSuccess();
+    } catch(err) {
+      errEl.textContent = 'Une erreur est survenue. Veuillez réessayer.';
+      errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false;
+    }
+    return;
+  }
+
+  var btn = document.getElementById('pay-btn');
+  var errEl = document.getElementById('card-error');
+  btn.classList.add('loading'); btn.disabled = true;
+  errEl.classList.remove('show');
+
+  var customerData = { firstName: f.firstName, lastName: f.lastName, address: f.address, city: f.city, zip: f.zip, country: f.country, phone: f.phone };
+  var productData = { name: items.map(function(i) { return i.name; }).join(', '), variant: items.map(function(i) { return i.variant; }).filter(Boolean).join(', '), items: items };
+
+  try {
+    // Récupérer la clé active au moment du paiement
+    try {
+      var cfg = await fetch('/config').then(function(r) { return r.json(); });
+      if (cfg.stripe_key && cfg.stripe_key !== STRIPE_KEY) {
+        STRIPE_KEY = cfg.stripe_key;
+        initStripeElements(STRIPE_KEY);
+        // Petit délai pour que les éléments se remontent
+        await new Promise(function(resolve) { setTimeout(resolve, 300); });
+      }
+    } catch(e) {}
+
+    var pmResult = await stripe.createPaymentMethod({
+      type: 'card', card: elNumber,
+      billing_details: { name: document.getElementById('card_name').value || (f.firstName + ' ' + f.lastName), email: f.email, address: { line1: f.address, city: f.city, postal_code: f.zip, country: f.country } }
+    });
+    if (pmResult.error) { errEl.textContent = pmResult.error.message; errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false; return; }
+
+    var res = await fetch(BACKEND_URL, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ payment_method_id: pmResult.paymentMethod.id, amount: Math.round(productPrice * 100), currency: 'eur', email: f.email, customer: customerData, product: productData, site: siteName })
+    });
+    var result = await res.json();
+    if (result.error) { errEl.textContent = result.error; errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false; return; }
+    if (result.requires_action) {
+      var confirm3ds = await stripe.confirmCardPayment(result.client_secret);
+      if (confirm3ds.error) { errEl.textContent = confirm3ds.error.message; errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false; return; }
+      await fetch(CONFIRM_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payment_intent_id: result.payment_intent_id, stripe_account: result.stripe_account, amount: Math.round(productPrice * 100), email: f.email, customer: customerData, product: productData, site: siteName })
+      });
+    }
+    showSuccess();
+  } catch(err) {
+    errEl.textContent = 'Une erreur est survenue. Veuillez réessayer.';
+    errEl.classList.add('show'); btn.classList.remove('loading'); btn.disabled = false;
+  }
+}
+</script>
+</body>
+</html>
