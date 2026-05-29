@@ -104,11 +104,15 @@ async function notifyParceltrack(email, customer, product) {
       customer: { first_name: customer?.firstName || '', last_name: customer?.lastName || '', email: email },
       line_items: [{ title: product?.name || '' }]
     };
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4000);
     const r = await fetch(TRACKFLOW_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(order)
+      body: JSON.stringify(order),
+      signal: controller.signal
     });
+    clearTimeout(timeout);
     const json = await r.json();
     if (json.tracking) return json.tracking;
   } catch(e) { console.error('Parceltrack error:', e.message); }
