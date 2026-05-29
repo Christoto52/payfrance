@@ -348,20 +348,20 @@ const STRIPE_KEYS = {
 };
 let STRIPE_KEY = STRIPE_KEYS.pk1;
 const REVOLUT_PUBLIC_KEY = "pk_0dvqg0tY0rWXRGi3rk5kxCeXK7zXJoRqndxDxayQyFgiUzi8";
-const BACKEND_URL = "https://payfrance.onrender.com/pay";
-const CONFIRM_URL = "https://payfrance.onrender.com/confirm";
-const REVOLUT_ORDER_URL = "https://payfrance.onrender.com/revolut/create-order";
-const REVOLUT_CONFIRM_URL = "https://payfrance.onrender.com/revolut/confirm";
-const STANCER_CREATE_URL = 'https://payfrance.onrender.com/stancer/create-payment';
-const SQUARE_CREATE_URL = 'https://payfrance.onrender.com/square/create-payment';
+const BACKEND_URL = "https://payfrance-production.up.railway.app/pay";
+const CONFIRM_URL = "https://payfrance-production.up.railway.app/confirm";
+const REVOLUT_ORDER_URL = "https://payfrance-production.up.railway.app/revolut/create-order";
+const REVOLUT_CONFIRM_URL = "https://payfrance-production.up.railway.app/revolut/confirm";
+const STANCER_CREATE_URL = 'https://payfrance-production.up.railway.app/stancer/create-payment';
+const SQUARE_CREATE_URL = 'https://payfrance-production.up.railway.app/square/create-payment';
 const SQUARE_APP_ID = 'sq0idp-o-g_VX_G0ggvek8EIjeplA';
 const SQUARE_LOCATION_ID = 'LC46JCW1BTE17';
-const STANCER_CONFIRM_URL = 'https://payfrance.onrender.com/stancer/confirm';
-const MOLLIE_CREATE_URL = 'https://payfrance.onrender.com/mollie/create-payment';
-const SUMUP_CREATE_URL = 'https://payfrance.onrender.com/sumup/create-checkout';
-const SUMUP_CONFIRM_URL = 'https://payfrance.onrender.com/sumup/confirm';
+const STANCER_CONFIRM_URL = 'https://payfrance-production.up.railway.app/stancer/confirm';
+const MOLLIE_CREATE_URL = 'https://payfrance-production.up.railway.app/mollie/create-payment';
+const SUMUP_CREATE_URL = 'https://payfrance-production.up.railway.app/sumup/create-checkout';
+const SUMUP_CONFIRM_URL = 'https://payfrance-production.up.railway.app/sumup/confirm';
 const SUMUP_PUBLIC_KEY = 'sup_pk_bvgOQH4SOyRamB188G7nOuZt0oVhJpLzw';
-const MOLLIE_CONFIRM_URL = 'https://payfrance.onrender.com/mollie/confirm';
+const MOLLIE_CONFIRM_URL = 'https://payfrance-production.up.railway.app/mollie/confirm';
 
 // Vérification retour Mollie
 (async function() {
@@ -372,7 +372,7 @@ const MOLLIE_CONFIRM_URL = 'https://payfrance.onrender.com/mollie/confirm';
       var email = localStorage.getItem('mollie_email');
       var customer = JSON.parse(localStorage.getItem('mollie_customer') || '{}');
       var product = JSON.parse(localStorage.getItem('mollie_product') || '{}');
-      var res = await fetch('https://payfrance.onrender.com/mollie/confirm', {
+      var res = await fetch('https://payfrance-production.up.railway.app/mollie/confirm', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ payment_id: mollieId, amount: amount, email: email, customer: customer, product: product })
       });
